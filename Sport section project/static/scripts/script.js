@@ -20,14 +20,30 @@ document.addEventListener('DOMContentLoaded', () => {
         },
     });
 
-    // Mobile menu
+    // Mobile menu: aria-expanded on the burger, focus moves into the menu and back, Escape closes it
     const body = document.body;
-    const closeMenu = () => body.classList.remove('menu-open');
+    const burger = document.querySelector('.burger');
+    const menuClose = document.querySelector('.mobile-menu-close');
+    const openMenu = () => {
+        body.classList.add('menu-open');
+        burger?.setAttribute('aria-expanded', 'true');
+        // Next frame: the menu must be visible before it can take focus.
+        requestAnimationFrame(() => menuClose?.focus());
+    };
+    const closeMenu = ({ restoreFocus = false } = {}) => {
+        if (!body.classList.contains('menu-open')) return;
+        body.classList.remove('menu-open');
+        burger?.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) burger?.focus();
+    };
 
-    document.querySelector('.burger')?.addEventListener('click', () => body.classList.add('menu-open'));
-    document.querySelector('.mobile-menu-close')?.addEventListener('click', closeMenu);
-    document.querySelector('.mobile-overlay')?.addEventListener('click', closeMenu);
-    document.querySelectorAll('.mobile-nav a').forEach(a => a.addEventListener('click', closeMenu));
+    burger?.addEventListener('click', openMenu);
+    menuClose?.addEventListener('click', () => closeMenu({ restoreFocus: true }));
+    document.querySelector('.mobile-overlay')?.addEventListener('click', () => closeMenu());
+    document.querySelectorAll('.mobile-nav a').forEach(a => a.addEventListener('click', () => closeMenu()));
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeMenu({ restoreFocus: true });
+    });
 
     // Services dropdown: open on tap for touch devices (hover handles desktop)
     const dropdown = document.querySelector('.nav-dropdown');

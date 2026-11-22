@@ -5,14 +5,14 @@
                     <a href="<?= e(url('mp.php')) ?>#services">Services</a>
                     <ul class="footer-sublinks">
                         <li><a href="<?= e(url('sections.php')) ?>">Sport sections</a></li>
-                        <li><a href="#">Instructors</a></li>
-                        <li><a href="#">Gyms</a></li>
+                        <li><a href="<?= e(url('instructors.php')) ?>">Instructors</a></li>
+                        <li><a href="<?= e(url('gyms.php')) ?>">Gyms</a></li>
                     </ul>
                 </div>
                 <div class="footer-col">
                     <a href="<?= e(url('mp.php')) ?>#about">About</a>
-                    <a href="<?= e(url('mp.php')) ?>#news">News</a>
-                    <a href="#">Map</a>
+                    <a href="<?= e(url('news.php')) ?>">News</a>
+                    <a href="<?= e(url('contacts.php')) ?>#map">Map</a>
                 </div>
                 <div class="footer-socials">
                     <a href="https://wa.me/77066868040" class="icon-link" aria-label="WhatsApp" target="_blank" rel="noopener noreferrer"><img src="<?= e(url('static/img/whatsapp-icon.svg')) ?>" alt=""></a>
@@ -29,5 +29,9 @@
         <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
         <script src="<?= asset('static/scripts/script.js') ?>"></script>
         <script src="<?= asset('static/scripts/validation.js') ?>"></script>
+        <?php // Page-specific scripts: set $pageScripts = ['static/scripts/x.js'] (paths from the app root) before including header.php. ?>
+        <?php foreach ($pageScripts ?? [] as $pageScript): ?>
+        <script src="<?= asset($pageScript) ?>"></script>
+        <?php endforeach; ?>
     </body>
 </html>
