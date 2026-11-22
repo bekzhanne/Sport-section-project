@@ -1,0 +1,22 @@
+# OS / editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local environment (Sport section project/.osp/project.ini stays tracked: shared OSPanel setup)
+/.osp/
+**/includes/config.local.php
+.env
+
+# Logs and database dumps (may contain personal data)
+*.log
+*.sql.gz
+**/backup*.sql
+**/dump*.sql
+
+# News images uploaded through the admin panel (user content, not source code)
+**/static/uploads/news/*
+!**/static/uploads/news/.gitkeep
+!**/static/uploads/news/.htaccess
