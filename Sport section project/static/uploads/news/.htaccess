@@ -1,0 +1,5 @@
+# Uploaded news images only: never execute anything placed here (Apache; Nginx serves files as static).
+php_flag engine off
+<FilesMatch "\.(?!(jpe?g|png|webp|gif)$)[^.]+$">
+    Require all denied
+</FilesMatch>
