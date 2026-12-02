@@ -21,10 +21,10 @@ Requests were made with `curl` against the running app. **Browser-only behaviour
 | T08 | Two users book the last place at the same time | №2 | Not run |
 | T09 | User leaves a section vs. admin removes the membership | №2 | Not run |
 | T10 | Bad/missing CSRF, ID 0/−1/text/array, unknown action | №2 | Partial |
-| T11 | Impossible date, past class, duplicate time, capacity 0 or below members | №1 | Not run |
+| T11 | Impossible date, past class, duplicate time, capacity 0 or below members | №1 | Partial |
 | T12 | Instructor/venue/section CRUD; deleting a reference that is in use | №1 | Partial |
 | T13 | Clean install and migration of an old database copy | №1 | Pass |
-| T14 | Reports: empty period, zeros, HAVING threshold, known seed totals | №1 | Not run |
+| T14 | Reports: empty period, zeros, HAVING threshold, known seed totals | №1 | Partial |
 | T15 | Catalog search, filters, sorting, pagination; fast typing; empty result | №3 | Partial |
 | T16 | Fetch: success, HTTP error, network failure / DB error | №2 + №3 | Partial |
 | T17 | HTML/SQL-like strings in search, names and news | №3 + №2 | Pass |
@@ -114,6 +114,55 @@ Requests were made with `curl` against the running app. **Browser-only behaviour
 - T10: news deletion with a wrong CSRF token is rejected; malformed catalog IDs are rejected with 400.
 - T12: sections show the linked instructor and venue names. `ON DELETE RESTRICT` on `instructor_id` / `venue_id` blocks deleting an instructor or venue that is in use. Admin CRUD for instructors and venues is task A2 (№1) and is not built yet.
 
-## Cases owned by №1 and №2
+## Detailed cases for instructors, gyms, sections, classes and reports (№1)
 
-Steps and expected results for T01–T12, T14 and T20 are listed in TEAM_PLAN.md §8. Each owner adds their detailed section here in the same format before the defence.
+**Environment for these runs (2026-12-02, №1):** PHP 8.3 built-in server, requests made with `curl` as an admin. The database was a SQLite copy of the 8-table schema filled by the real `database/seed.php`. That checks the PHP validation, the SQL logic and the report totals, but not MySQL-specific behaviour such as row locks (`FOR UPDATE`) and strict mode. **Status Partial = passed on the SQLite copy; re-run on MySQL 8 (XAMPP / Open Server) before the defence and update the status.**
+
+### T11 — Dates and capacity of classes and sections
+
+- **Preparation:** `schema.sql` + `php database/seed.php`, signed in as `admin@kbtu-culturist.local`.
+- **Steps** (Admin → Sections → *Classes* of Yoga, and Admin → Sections → *Edit*):
+  1. Add a class on `30.02` (type `2027-02-30T18:00` if the browser blocks it).
+  2. Add a class in the past (yesterday).
+  3. Add a class at the same date and time as an existing class of the same section.
+  4. Add a class with capacity 0.
+  5. Edit an upcoming class that has bookings (e.g. the full Yoga class) and set its capacity below the number of confirmed bookings; then equal to it.
+  6. Move an upcoming class with bookings to another future time.
+  7. Open *Edit* for a past class (`sessions.php?section_id=…&edit=<past id>`).
+  8. Edit the Yoga section and set capacity below its number of active members.
+  9. Send the class form with a wrong CSRF token, and with array values (`starts_at[]=x`).
+- **Expected:** steps 1–4 and 8 are refused with a clear message next to the field and nothing is saved; step 5 refuses the lower value and accepts the equal one; step 6 keeps the class id and all its bookings; step 7 shows "Past classes cannot be changed"; step 9 shows "The request could not be completed" or field errors, with no PHP warnings.
+- **Actual:** 30 February → "Enter a real date and time. For example, 30 February does not exist."; past time → "A class can only be scheduled for a future date and time."; same time (also 18:00 vs 18:00:30) → "This section already has a class at that time."; capacity 0 → "Capacity must be a whole number from 1 to 500."; a class with 2 confirmed bookings set to 1 → "This class already has 2 bookings, so capacity can't be lower than 2.", 2 was saved; moved class kept its id and 3 booking rows; past class → "Past classes cannot be changed."; section capacity 2 with 3 members → "This section already has 3 active members, so capacity can't be lower than 3."; wrong CSRF → invalid request; arrays → field errors, no warnings.
+- **Status:** Partial (2026-12-02, №1, SQLite copy).
+
+### T12 — Instructor, gym and section CRUD; deleting a reference that is in use
+
+- **Preparation:** as T11. The seed adds instructor *Aliya Seitkali* and gym *KBTU Sports Hall · Studio 3*, which no section uses.
+- **Steps:**
+  1. Admin → Instructors: add an instructor; add another with an existing slug; add one with a 1-letter name; send the form with a wrong CSRF token.
+  2. Rename an instructor who leads a section; open the public catalog.
+  3. Delete an instructor who leads a section; delete *Aliya Seitkali*; send a delete for an unknown id and for id `-1`.
+  4. Repeat 1–3 for Admin → Gyms (duplicate gym name instead of slug; *Studio 3* as the unused gym).
+  5. Deactivate an instructor, then edit a section: check the dropdowns when creating a new section and when editing the section that already uses that instructor.
+  6. Edit a section, choose another instructor and gym; try an instructor id that does not exist (edit the form in the browser tools); try an existing section slug.
+- **Expected:** valid rows are created and listed with a success message; duplicates, short names and bad tokens are refused with a message; a rename shows up in the section list and catalog; deleting a used instructor/gym is refused with an explanation and the row stays; unused ones are deleted after a confirm dialog; an inactive instructor is not offered for new sections but stays selectable on its own section; unknown ids are refused.
+- **Actual:** create → "Instructor added."; duplicate slug → "That URL slug is already used by another instructor."; 1-letter name → "Name must be between 2 and 120 characters."; bad CSRF → "Your session has expired."; rename updated the instructor and the linked section's text column; deleting a used instructor → "This instructor still leads 1 section(s), so it cannot be deleted…", row kept; unused → "Instructor deleted."; unknown id → "That instructor no longer exists."; id -1 → invalid request. Gyms: same results ("Another gym already has this name.", in-use refusal, delete, rename). Sections: unknown or inactive instructor for a new section → "Choose an instructor from the list."; a section keeps its now-inactive instructor; a section saved only as text could be linked to an instructor and a gym; duplicate slug → "That URL slug is already used by another section."
+- **Status:** Partial (2026-12-02, №1, SQLite copy). The confirm dialogs and dropdowns still need a click-through in a browser.
+
+### T14 — Reports: empty period, zeros, HAVING thresholds, known totals
+
+- **Preparation:** a fresh database: `schema.sql`, then `php database/seed.php` **twice**.
+- **Steps:**
+  1. Check that the second seed run prints "kept" and adds no rows.
+  2. Open Admin → Reports with the default filters (last 30 days to next 30 days, Q2 minimum 0, Q5 threshold 5).
+  3. Compare Football and Yoga in Q2 and Q5 with a hand count from the seed plan in `database/seed.php`.
+  4. Set both thresholds to 15.
+  5. Choose a period with no classes (January 2020).
+  6. Enter an impossible date (`2026-02-30`), a start date after the end date, and thresholds `-5` / `abc`.
+- **Expected:** the seed is idempotent; Q2–Q5 show data; totals match the hand count (no row multiplication); higher thresholds remove sections; an empty period shows "No data…" in Q2/Q5 while Q3/Q4 still list every instructor and gym with zeros; invalid filters show field messages and the default period, without SQL errors.
+- **Actual:** second seed run: "kept demo memberships, classes and bookings", row counts unchanged (9 users, 29 memberships, 50 classes, 120 bookings: 95 confirmed, 25 cancelled); no class over capacity; no booking without an active membership. Default filters: Q2 lists 8 sections; Football 7 classes, 140 places, 21 booked, 15%; Yoga 8 classes, 129 places, 17 booked, 1 full class, 13.2%; Q5 Football 21 confirmed / 6 cancelled / 6 members — all equal to the hand count. Thresholds 15 → 3 sections in Q2 and Q5. January 2020 → "No data for this period and threshold." (Q2) and "No section reaches the threshold in this period." (Q5); Q3/Q4 list everyone with 0, including *Aliya Seitkali* and *Studio 3*. Invalid filters → "Enter a real start date.", "The end date must be on or after the start date.", "Enter a whole number from 0 to 10 000.", default period shown.
+- **Status:** Partial (2026-12-02, №1, SQLite copy). Re-run on MySQL 8 with `ONLY_FULL_GROUP_BY` and `STRICT_TRANS_TABLES`.
+
+## Cases owned by №2
+
+Steps and expected results for T01–T10 and T20 are listed in TEAM_PLAN.md §8. The owner adds their detailed section here in the same format before the defence.
