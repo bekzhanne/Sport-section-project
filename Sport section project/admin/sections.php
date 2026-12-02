@@ -4,12 +4,22 @@ require __DIR__ . '/../includes/db.php';
 
 require_admin();
 
+// Instructor and gym names come from the linked rows (the old text columns are only a fallback);
+// member counts come from a pre-aggregated subquery, so the joins never multiply rows.
 $stmt = db()->query(
-    "SELECT s.*,
-            COUNT(DISTINCT CASE WHEN m.status = 'active' THEN m.user_id END) AS active_members
+    "SELECT s.id, s.name, s.capacity, s.is_active,
+            s.instructor_id, COALESCE(i.name, s.instructor) AS instructor_name, i.is_active AS instructor_active,
+            s.venue_id, COALESCE(v.name, s.location) AS venue_name, v.is_active AS venue_active,
+            COALESCE(m.active_members, 0) AS active_members
      FROM sports_sections s
-     LEFT JOIN section_memberships m ON m.section_id = s.id
-     GROUP BY s.id
+     LEFT JOIN instructors i ON i.id = s.instructor_id
+     LEFT JOIN venues v ON v.id = s.venue_id
+     LEFT JOIN (
+         SELECT section_id, COUNT(*) AS active_members
+         FROM section_memberships
+         WHERE status = 'active'
+         GROUP BY section_id
+     ) m ON m.section_id = s.id
      ORDER BY s.name"
 );
 $sections = $stmt->fetchAll();
@@ -21,7 +31,8 @@ $messages = [
     'invalid_request' => ['error', 'The request could not be completed. Please try again.'],
     'not_found'       => ['error', 'That section no longer exists.'],
 ];
-$notice = $messages[$_GET['status'] ?? ''] ?? null;
+$status = $_GET['status'] ?? '';
+$notice = is_string($status) ? ($messages[$status] ?? null) : null;
 
 $adminActive = 'sections';
 $pageTitle = 'Manage sections · KBTU culturist';
@@ -55,7 +66,7 @@ require __DIR__ . '/../includes/header.php';
                                     <tr>
                                         <th>Name</th>
                                         <th>Instructor</th>
-                                        <th>Location</th>
+                                        <th>Gym</th>
                                         <th>Members</th>
                                         <th>Status</th>
                                         <th></th>
@@ -65,8 +76,14 @@ require __DIR__ . '/../includes/header.php';
                                     <?php foreach ($sections as $section): ?>
                                         <tr>
                                             <td><?= e($section['name']) ?></td>
-                                            <td><?= e($section['instructor']) ?></td>
-                                            <td><?= e($section['location']) ?></td>
+                                            <td>
+                                                <?= e($section['instructor_name']) ?>
+                                                <?php if ($section['instructor_id'] === null): ?><span class="form-optional">(not linked — edit to choose)</span><?php elseif (!$section['instructor_active']): ?><span class="form-optional">(inactive)</span><?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?= e($section['venue_name']) ?>
+                                                <?php if ($section['venue_id'] === null): ?><span class="form-optional">(not linked — edit to choose)</span><?php elseif (!$section['venue_active']): ?><span class="form-optional">(inactive)</span><?php endif; ?>
+                                            </td>
                                             <td><?= (int) $section['active_members'] ?> / <?= (int) $section['capacity'] ?></td>
                                             <td><span class="status-pill <?= $section['is_active'] ? 'is-active' : 'is-inactive' ?>"><?= $section['is_active'] ? 'Active' : 'Inactive' ?></span></td>
                                             <td>
