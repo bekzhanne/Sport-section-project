@@ -12,6 +12,8 @@ function db(): PDO
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
         ]);
+        // Same UTC offset as PHP (APP_TIMEZONE in config.php), e.g. '+05:00'.
+        $pdo->exec("SET time_zone = '" . (new DateTimeImmutable())->format('P') . "'");
     }
 
     return $pdo;
