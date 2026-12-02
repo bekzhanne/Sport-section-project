@@ -1,6 +1,6 @@
 <?php
 // Included by every admin/*.php page. Expects $adminActive to be set to the current tab key.
-// Tab owners (TEAM_PLAN.md §4): №3 maintains this file; №1 added Instructors / Gyms.
+// Tab owners (TEAM_PLAN.md §4): №3 maintains this file; №1 added Instructors / Gyms / Reports.
 $adminActive = $adminActive ?? '';
 $adminTabs = [
     'dashboard'   => ['index.php', 'Dashboard'],
@@ -10,6 +10,7 @@ $adminTabs = [
     'news'        => ['news.php', 'News'],
     'users'       => ['users.php', 'Users'],
     'bookings'    => ['bookings.php', 'Bookings'],
+    'reports'     => ['reports.php', 'Reports'],
 ];
 ?>
 <nav class="admin-nav" aria-label="Admin sections">
