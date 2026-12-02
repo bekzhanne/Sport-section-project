@@ -38,6 +38,7 @@ require __DIR__ . '/../includes/header.php';
                 <div class="admin-card">
                     <h2>Quick links</h2>
                     <p><a class="text-link" href="section_form.php">Add a new sport section</a></p>
+                    <p><a class="text-link" href="news_form.php">Write a news article</a></p>
                     <p><a class="text-link" href="bookings.php">Review latest bookings</a></p>
                 </div>
             </div>
