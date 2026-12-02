@@ -74,7 +74,7 @@ require __DIR__ . '/../includes/header.php';
                 <?php require __DIR__ . '/_nav.php'; ?>
 
                 <?php if ($errors): ?>
-                    <div class="form-alert" role="alert">Some filters were not valid, so the default period is shown. See the messages under the fields.</div>
+                    <div class="form-alert" role="alert">Some filters were not valid, so their default values are used. See the messages under the fields.</div>
                 <?php endif; ?>
 
                 <div class="admin-card">
