@@ -78,7 +78,7 @@ function redirect(string $url): void
 
 function require_login(): void
 {
-    if (!is_logged_in()) {
+    if (!is_logged_in() || !refresh_current_user()) {
         redirect(url('login.php'));
     }
 }
@@ -89,6 +89,37 @@ function require_admin(): void
     if (!is_admin()) {
         redirect(url('mp.php'));
     }
+}
+
+/**
+ * Re-reads the signed-in user's own row so a revoked admin role or a deleted account take effect
+ * on the very next protected action, without waiting for the person to log in again
+ * (TEAM_PLAN.md §2, fix 5 / test T05). Returns false and clears $_SESSION['user'] when the account
+ * is gone; true otherwise. Callers must already have included includes/db.php.
+ * Runs the query at most once per request: every call after the first reuses its result.
+ */
+function refresh_current_user(): bool
+{
+    static $stillValid = null;
+    if ($stillValid !== null || !is_logged_in()) {
+        return $stillValid ?? false;
+    }
+
+    $stmt = db()->prepare('SELECT is_admin FROM users WHERE id = ?');
+    $stmt->execute([current_user()['id']]);
+    $row = $stmt->fetch();
+
+    if (!$row) {
+        unset($_SESSION['user']);
+        $stillValid = false;
+
+        return false;
+    }
+
+    $_SESSION['user']['is_admin'] = (bool) $row['is_admin'];
+    $stillValid = true;
+
+    return true;
 }
 
 // Reads a positive integer from $_POST[$key] (e.g. an id), or null if missing/invalid

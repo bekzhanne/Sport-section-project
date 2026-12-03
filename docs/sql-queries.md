@@ -9,9 +9,9 @@ The end-term requirements ask for at least 8 non-trivial queries whose results a
 | Q3 | Instructor workload and average fill rate of their classes | `includes/reports.php` → `report_instructor_load()` | `admin/reports.php` | №1 | Done |
 | Q4 | Gym usage: classes, booked places, latest class | `includes/reports.php` → `report_venue_usage()` | `admin/reports.php` | №1 | Done |
 | Q5 | Popular sections for a period, with a popularity threshold | `includes/reports.php` → `report_popular_sections()` | `admin/reports.php` | №1 | Done |
-| Q6 | Members without upcoming active bookings | `admin/users.php` | `admin/users.php` filter | №2 | In progress (№2) |
-| Q7 | Confirmed and cancelled bookings per week of the class date | `admin/bookings.php` | `admin/bookings.php` summary | №2 | In progress (№2) |
-| Q8 | A member's booking history with section, time, gym, instructor and status; period and pagination | `profile.php` | `profile.php` | №2 | In progress (№2) |
+| Q6 | Members without upcoming active bookings | `admin/users.php` | `admin/users.php` filter | №2 | Done |
+| Q7 | Confirmed and cancelled bookings per week of the class date | `admin/bookings.php` | `admin/bookings.php` summary | №2 | Done |
+| Q8 | A member's booking history with section, time, gym, instructor and status; period and pagination | `profile.php` | `profile.php` | №2 | Done |
 
 ## Coverage of the requirements
 
@@ -176,13 +176,73 @@ ORDER BY confirmed DESC, s.name;
 
 Here bookings are joined directly, without a subquery, because only bookings are counted (no memberships or capacities in the same query), so no row is counted twice.
 
-## Q6–Q8 — member №2
+## Q6 — Members without upcoming bookings
 
-These queries belong to member №2 (TEAM_PLAN.md §6) and will be added here with their final SQL when the pages are ready:
+- **Runs in:** `admin/users.php`, filter `filter=no_upcoming_bookings`.
+- **Parameters:** page/offset; the optional name/email search (`q`) is combined with the same `WHERE`.
+- **Screen:** `admin/users.php`, "Q6 · No upcoming bookings" tab.
 
-- **Q6** — members without upcoming active bookings (`users` + `section_memberships` + `NOT EXISTS` over bookings and classes, several conditions and dates). Filter on `admin/users.php`.
-- **Q7** — confirmed and cancelled bookings per week of the class date (`class_bookings` + `class_sessions` + `sports_sections`, `SUM(CASE …)`, `GROUP BY` week). Summary on `admin/bookings.php`. This is the state of bookings, not a log of cancellation events.
-- **Q8** — a member's booking history with section, time, gym, instructor and status; period filter and pagination (joins of several tables, user from the session, date range, `ORDER BY`). Shown on `profile.php`.
+```sql
+SELECT u.id, u.name, u.email, u.phone, u.is_admin, u.created_at,
+       COUNT(DISTINCT CASE WHEN m.status = 'active' THEN m.id END) AS active_sections
+FROM users u
+LEFT JOIN section_memberships m ON m.user_id = u.id
+WHERE EXISTS (SELECT 1 FROM section_memberships m2 WHERE m2.user_id = u.id AND m2.status = 'active')
+  AND NOT EXISTS (
+        SELECT 1 FROM class_bookings b
+        INNER JOIN class_sessions cs ON cs.id = b.session_id
+        WHERE b.user_id = u.id AND b.status = 'booked' AND cs.starts_at > NOW()
+      )
+GROUP BY u.id
+ORDER BY u.created_at DESC
+LIMIT 20 OFFSET 0;
+```
+
+Scoped to users who hold at least one active membership — a user who never joined a section is not an interesting result for this report. A second query with the same `WHERE` and `SELECT COUNT(*)` gives the total for pagination.
+
+## Q7 — Bookings by week of class date
+
+- **Runs in:** `admin/bookings.php`.
+- **Parameters:** none (last 12 weeks with any booking).
+- **Screen:** `admin/bookings.php`, "Q7 · Bookings by week of class date" card.
+
+```sql
+SELECT YEARWEEK(cs.starts_at, 3) AS year_week,
+       MIN(DATE(cs.starts_at)) AS week_start,
+       SUM(CASE WHEN b.status = 'booked' THEN 1 ELSE 0 END) AS confirmed,
+       SUM(CASE WHEN b.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled
+FROM class_bookings b
+INNER JOIN class_sessions cs ON cs.id = b.session_id
+GROUP BY YEARWEEK(cs.starts_at, 3)
+ORDER BY year_week DESC
+LIMIT 12;
+```
+
+`YEARWEEK(…, 3)` uses the ISO week (Monday start), so `week_start` lines up with the calendar week. This reads the current state of `class_bookings.status`, not a log of individual cancel events.
+
+## Q8 — Member's booking history
+
+- **Runs in:** `profile.php`.
+- **Parameters:** user id from the session (never from the request), optional `from` / `to` date filters, page/offset.
+- **Screen:** `profile.php#bookings`.
+
+```sql
+SELECT b.id, b.status, cs.id AS session_id, cs.section_id, cs.starts_at,
+       s.name AS section_name, COALESCE(v.name, s.location) AS location,
+       COALESCE(i.name, s.instructor) AS instructor
+FROM class_bookings b
+INNER JOIN class_sessions cs ON cs.id = b.session_id
+INNER JOIN sports_sections s ON s.id = cs.section_id
+LEFT JOIN venues v ON v.id = s.venue_id
+LEFT JOIN instructors i ON i.id = s.instructor_id
+WHERE b.user_id = ?
+  AND cs.starts_at >= ?   -- only when "from" is set
+  AND cs.starts_at < ?    -- only when "to" is set (day after, so "to" is inclusive)
+ORDER BY cs.starts_at DESC
+LIMIT 10 OFFSET 0;
+```
+
+A second query with the same `WHERE` and `SELECT COUNT(*)` gives the total for pagination. An invalid `from`/`to` is ignored rather than rejected, since this is a read-only filter on the member's own data.
 
 ## Demo data for the reports
 

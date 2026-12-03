@@ -76,6 +76,7 @@ if ($user && ($_GET['status'] ?? '') === 'booking_confirmed') {
 }
 
 $pageTitle = $section['name'] . ' · KBTU culturist';
+$pageScripts = ['static/scripts/booking.js'];
 require __DIR__ . '/includes/header.php';
 ?>
         <main class="catalog-section">
@@ -90,7 +91,7 @@ require __DIR__ . '/includes/header.php';
                         <dl class="section-card-meta detail-meta">
                             <div><dt>Instructor</dt><dd><?= e($section['instructor']) ?></dd></div>
                             <div><dt>Location</dt><dd><?= e($section['location']) ?></dd></div>
-                            <div><dt>Section places</dt><dd><?= max(0, (int) $section['capacity'] - (int) $section['active_members']) ?> available</dd></div>
+                            <div><dt>Section places</dt><dd id="membership-places"><?= max(0, (int) $section['capacity'] - (int) $section['active_members']) ?> available</dd></div>
                         </dl>
                     </div>
 
@@ -113,14 +114,14 @@ require __DIR__ . '/includes/header.php';
                             <a class="text-link" href="register.php">Create an account</a>
                         </div>
                     <?php elseif ($isMember): ?>
-                        <form action="enroll.php" method="post" class="inline-action">
+                        <form action="enroll.php" method="post" class="inline-action js-enroll-form" data-kind="membership">
                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                             <input type="hidden" name="action" value="leave_section">
                             <input type="hidden" name="section_id" value="<?= (int) $section['id'] ?>">
                             <button type="submit" class="btn btn-outline-navy">Leave section</button>
                         </form>
                     <?php else: ?>
-                        <form action="enroll.php" method="post" class="inline-action">
+                        <form action="enroll.php" method="post" class="inline-action js-enroll-form" data-kind="membership">
                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                             <input type="hidden" name="action" value="join_section">
                             <input type="hidden" name="section_id" value="<?= (int) $section['id'] ?>">
@@ -153,14 +154,14 @@ require __DIR__ . '/includes/header.php';
                                         <time datetime="<?= e(date(DATE_ATOM, strtotime($class['starts_at']))) ?>">
                                             <?= e(date('D, d M Y · H:i', strtotime($class['starts_at']))) ?>
                                         </time>
-                                        <p><?= $placesLeft ?> <?= $placesLeft === 1 ? 'place' : 'places' ?> available</p>
+                                        <p class="schedule-places"><?= $placesLeft ?> <?= $placesLeft === 1 ? 'place' : 'places' ?> available</p>
                                     </div>
                                     <?php if (!$user): ?>
                                         <a class="btn btn-outline-navy" href="login.php">Log in to book</a>
                                     <?php elseif (!$isMember): ?>
                                         <span class="booking-hint">Join the section to book</span>
                                     <?php elseif ($isBooked): ?>
-                                        <form action="enroll.php" method="post">
+                                        <form action="enroll.php" method="post" class="js-enroll-form" data-kind="booking">
                                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                             <input type="hidden" name="action" value="cancel_class">
                                             <input type="hidden" name="section_id" value="<?= (int) $section['id'] ?>">
@@ -168,7 +169,7 @@ require __DIR__ . '/includes/header.php';
                                             <button type="submit" class="btn btn-outline-navy">Cancel booking</button>
                                         </form>
                                     <?php else: ?>
-                                        <form action="enroll.php" method="post">
+                                        <form action="enroll.php" method="post" class="js-enroll-form" data-kind="booking">
                                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                             <input type="hidden" name="action" value="book_class">
                                             <input type="hidden" name="section_id" value="<?= (int) $section['id'] ?>">

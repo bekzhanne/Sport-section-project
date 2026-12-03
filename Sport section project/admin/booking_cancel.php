@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../includes/session.php';
 require __DIR__ . '/../includes/db.php';
+require __DIR__ . '/../includes/enrollment.php';
 
 require_admin();
 
@@ -15,11 +16,16 @@ if (!$id || !in_array($type, ['membership', 'booking'], true)) {
     redirect('bookings.php?status=invalid_request');
 }
 
-if ($type === 'membership') {
-    $stmt = db()->prepare("UPDATE section_memberships SET status = 'cancelled' WHERE id = ?");
-} else {
-    $stmt = db()->prepare("UPDATE class_bookings SET status = 'cancelled' WHERE id = ?");
+try {
+    if ($type === 'membership') {
+        // Same transaction a self-service "leave" uses: the membership is cancelled and every
+        // future booking of that user in that section goes with it (TEAM_PLAN.md §2, fix 1).
+        enroll_admin_cancel_membership($id);
+    } else {
+        enroll_admin_cancel_booking($id);
+    }
+} catch (EnrollmentError) {
+    redirect('bookings.php?status=invalid_request');
 }
-$stmt->execute([$id]);
 
 redirect('bookings.php?status=cancelled');

@@ -11,15 +11,15 @@ function total_pages(int $total, int $perPage): int
  * (filters) so they are kept when the page changes. $extraClass adds a modifier class to the <nav>
  * (news.php uses "news-pagination"). Nothing is rendered for a single page.
  */
-function render_pagination(int $page, int $totalPages, array $query = [], string $baseUrl = '', string $extraClass = ''): string
+function render_pagination(int $page, int $totalPages, array $query = [], string $baseUrl = '', string $extraClass = '', string $pageParam = 'page'): string
 {
     if ($totalPages <= 1) {
         return '';
     }
 
-    $link = static function (int $target) use ($query, $baseUrl): string {
+    $link = static function (int $target) use ($query, $baseUrl, $pageParam): string {
         $params = array_filter(
-            array_merge($query, ['page' => $target > 1 ? $target : null]),
+            array_merge($query, [$pageParam => $target > 1 ? $target : null]),
             static fn ($value): bool => $value !== null && $value !== '' && $value !== false
         );
 

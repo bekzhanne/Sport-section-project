@@ -2942,3 +2942,13 @@ a.pagination-link:hover{
         font-size: 14px;
     }
 }
+
+/* Asynchronous join/leave/book/cancel forms (static/scripts/booking.js). */
+.js-enroll-form.is-loading{
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.js-enroll-error{
+    margin-top: 8px;
+}
