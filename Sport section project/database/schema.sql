@@ -1,6 +1,9 @@
 -- Clean install: creates the full 8-table structure and the base catalog data.
 -- For an EXISTING database created from an older schema.sql, do not re-run this file;
 -- apply the files in database/migrations/ instead (see README.md → "Database").
+-- Read this file as UTF-8 whatever the mysql client's default is (otherwise "·" in names becomes "Â·").
+SET NAMES utf8mb4;
+
 CREATE DATABASE IF NOT EXISTS kbtu_culturist
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
