@@ -1,4 +1,9 @@
 <?php
+require __DIR__ . '/includes/session.php';
+require __DIR__ . '/includes/news.php';
+
+$latestNews = latest_news(3);
+
 $pageTitle = 'KBTU culturist';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -45,7 +50,7 @@ require __DIR__ . '/includes/header.php';
                 <div class="container">
                     <h2 class="section-title">About us</h2>
                     <p>KBTU culturist is the athletic and sports community of Kazakh-British Technical University, dedicated to fostering physical fitness, sportsmanship, and student engagement. Through internal tournaments, varsity team competitions, and active lifestyle initiatives, it brings together students, alumni, and faculty to build discipline, team spirit, and a healthy campus culture.</p>
-                    <a href="#" class="btn btn-outline-white">More</a>
+                    <a href="<?= e(url('contacts.php')) ?>#about" class="btn btn-outline-white">More</a>
                 </div>
             </section>
 
@@ -57,11 +62,11 @@ require __DIR__ . '/includes/header.php';
                             <h3>Sport sections</h3>
                             <p>Find your style</p>
                         </a>
-                        <a href="#" class="service-card no-image">
+                        <a href="<?= e(url('instructors.php')) ?>" class="service-card" style="background-image: url('static/img/instructors.jpg');">
                             <h3>Instructors</h3>
                             <p>Guided plan for your progression</p>
                         </a>
-                        <a href="#" class="service-card" style="background-image: url('static/img/gyms.jpg');">
+                        <a href="<?= e(url('gyms.php')) ?>" class="service-card" style="background-image: url('static/img/gyms.jpg');">
                             <h3>Gyms</h3>
                             <p>For independent achievement</p>
                         </a>
@@ -139,25 +144,23 @@ require __DIR__ . '/includes/header.php';
             <section class="news" id="news">
                 <div class="container">
                     <h2 class="section-title">News</h2>
-                    <div class="news-grid">
-                        <a href="#" class="news-card">
-                            <div class="news-img"><img src="static/img/news-1.jpg" alt=""></div>
-                            <h3>Which protein should you choose to achieve your goals?</h3>
-                            <time datetime="2026-01-01">01.01.2026</time>
-                        </a>
-                        <a href="#" class="news-card">
-                            <div class="news-img"><img src="static/img/news-2.jpg" alt=""></div>
-                            <h3>Almaty Marathon 2026 by Kaspi</h3>
-                            <time datetime="2026-01-01">01.01.2026</time>
-                        </a>
-                        <a href="#" class="news-card">
-                            <div class="news-img"><img src="static/img/news-3.jpg" alt=""></div>
-                            <h3>Creatine: Benefits and Uses</h3>
-                            <time datetime="2026-01-01">01.01.2026</time>
-                        </a>
-                    </div>
+                    <?php if (!$latestNews): ?>
+                        <div class="empty-state">No news has been published yet.</div>
+                    <?php else: ?>
+                        <div class="news-grid">
+                            <?php foreach ($latestNews as $item): ?>
+                                <a href="<?= e(url('news-single.php?slug=' . rawurlencode($item['slug']))) ?>" class="news-card">
+                                    <div class="news-img">
+                                        <?php if ($image = news_image($item['image_path'])): ?><img src="<?= e(url($image)) ?>" alt="" loading="lazy"><?php endif; ?>
+                                    </div>
+                                    <h3><?= e($item['title']) ?></h3>
+                                    <time datetime="<?= e(date('Y-m-d', strtotime($item['published_at']))) ?>"><?= e(news_date($item['published_at'])) ?></time>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                     <div class="news-more">
-                        <a href="#" class="btn btn-navy">All news</a>
+                        <a href="<?= e(url('news.php')) ?>" class="btn btn-navy">All news</a>
                     </div>
                 </div>
             </section>
